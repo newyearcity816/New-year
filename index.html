@@ -2882,7 +2882,7 @@
                 updateMusicButtons(false);
                 if ($('musicSetting')) $('musicSetting').checked = false;
                 const playingTracks = musicTracks.filter((audio) => audio && !audio.paused);
-                await Promise.all(playingTracks.map((audio) => fadeAudio(audio, 0, 2500)));
+                await Promise.all(playingTracks.map((audio) => fadeAudio(audio, 0, 1500)));
                 if (!musicRequested) {
                     musicTracks.forEach((audio) => {
                         if (audio) { audio.pause(); audio.currentTime = 0; audio.volume = 0; }
