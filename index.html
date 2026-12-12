@@ -835,6 +835,162 @@
             font-weight: 600;
         }
 
+        .music-picker {
+            position: relative;
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
+            z-index: 5;
+        }
+
+        .music-picker > select {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .music-picker-trigger {
+            width: 100%;
+            min-height: 68px;
+            display: flex;
+            align-items: center;
+            gap: 13px;
+            padding: 10px 15px;
+            border: 1px solid rgba(255, 211, 106, .55);
+            border-radius: 16px;
+            color: #fff8e7;
+            background: linear-gradient(135deg, #174b3b, #0d3028);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.09), 0 8px 20px rgba(0,0,0,.2);
+            text-align: left;
+            cursor: pointer;
+            transition: .2s ease;
+        }
+
+        .music-picker-trigger:hover,
+        .music-picker.is-open .music-picker-trigger {
+            border-color: #ffd36a;
+            box-shadow: 0 0 0 3px rgba(255,211,106,.13), 0 10px 24px rgba(0,0,0,.25);
+            background: linear-gradient(135deg, #1c5a45, #123b30);
+        }
+
+        .music-picker-disc {
+            width: 42px;
+            height: 42px;
+            flex: 0 0 42px;
+            display: grid;
+            place-items: center;
+            border-radius: 13px;
+            color: #183d30;
+            background: linear-gradient(145deg, #ffe7a0, #e8ae43);
+            font-size: 23px;
+            box-shadow: 0 3px 10px rgba(0,0,0,.2);
+        }
+
+        .music-picker-current {
+            display: flex;
+            flex: 1;
+            min-width: 0;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .music-picker-current small {
+            color: #e9c978;
+            font-size: 9px;
+            font-weight: 800;
+            letter-spacing: 1.1px;
+        }
+
+        .music-picker-current > span {
+            overflow: hidden;
+            color: #fff8e7;
+            font-size: 14px;
+            font-weight: 800;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .music-picker-chevron {
+            color: #ffd36a;
+            font-size: 25px;
+            transition: transform .2s ease;
+        }
+
+        .music-picker.is-open .music-picker-chevron {
+            transform: rotate(180deg);
+        }
+
+        .music-picker-menu {
+            position: absolute;
+            top: calc(100% + 8px);
+            left: 0;
+            right: 0;
+            z-index: 30;
+            display: grid;
+            gap: 6px;
+            padding: 8px;
+            border: 1px solid rgba(255,211,106,.55);
+            border-radius: 17px;
+            background: linear-gradient(145deg, #164535, #092a23);
+            box-shadow: 0 16px 35px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.08);
+        }
+
+        .music-picker-menu[hidden] { display: none; }
+
+        .music-picker-option {
+            width: 100%;
+            min-height: 58px;
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            padding: 9px 11px;
+            border: 1px solid transparent;
+            border-radius: 12px;
+            color: #fff8e7;
+            background: transparent;
+            text-align: left;
+            cursor: pointer;
+            transition: background .18s ease, border-color .18s ease, transform .18s ease;
+        }
+
+        .music-picker-option:hover {
+            background: rgba(255,255,255,.08);
+            border-color: rgba(255,211,106,.3);
+            transform: translateX(2px);
+        }
+
+        .music-picker-option.is-selected {
+            border-color: rgba(255,211,106,.48);
+            background: rgba(255,211,106,.11);
+        }
+
+        .music-option-icon {
+            width: 36px;
+            height: 36px;
+            flex: 0 0 36px;
+            display: grid;
+            place-items: center;
+            border-radius: 11px;
+            color: #173d30;
+            background: #f4ce78;
+            font-size: 19px;
+        }
+
+        .music-picker-option > span:nth-child(2) {
+            display: flex;
+            min-width: 0;
+            flex: 1;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        .music-picker-option strong { font-size: 13px; }
+        .music-picker-option small { color: rgba(255,248,231,.62); font-size: 10px; }
+        .music-option-check { color: #ffd36a; opacity: 0; font-weight: 900; }
+        .music-picker-option.is-selected .music-option-check { opacity: 1; }
+
         .setting-field input[type=range] {
             grid-column: 1/-1;
             width: 100%;
@@ -2338,10 +2494,26 @@
                         o‘chirish</small></span><input id="snowSetting" type="checkbox" checked></label>
             <label class="setting-row"><span><strong>Fon musiqasi</strong><small>Musiqani yoqish yoki
                         to‘xtatish</small></span><input id="musicSetting" type="checkbox" checked></label>
-            <label class="setting-field" for="musicTrack"><strong>Musiqa tanlash</strong><select id="musicTrack" aria-label="Fon musiqasini tanlash">
-                    <option value="0">♫ &nbsp; Jingle Bell Rock</option>
-                    <option value="1">❄ &nbsp; Christmas present</option>
-                </select></label>
+            <div class="setting-field music-picker" id="musicPicker">
+                <strong>Musiqa tanlash</strong>
+                <select id="musicTrack" aria-label="Fon musiqasini tanlash" tabindex="-1" aria-hidden="true">
+                    <option value="0">Jingle Bell Rock</option>
+                    <option value="1">Christmas present</option>
+                </select>
+                <button class="music-picker-trigger" id="musicPickerTrigger" type="button" aria-haspopup="listbox" aria-expanded="false">
+                    <span class="music-picker-disc">♫</span>
+                    <span class="music-picker-current"><small>HOZIR TANLANGAN</small><span id="musicPickerName">Jingle Bell Rock</span></span>
+                    <span class="music-picker-chevron">⌄</span>
+                </button>
+                <div class="music-picker-menu" id="musicPickerMenu" role="listbox" aria-label="Musiqa ro‘yxati" hidden>
+                    <button type="button" class="music-picker-option is-selected" data-track="0" role="option" aria-selected="true">
+                        <span class="music-option-icon">♫</span><span><strong>Jingle Bell Rock</strong><small>Bayramona klassika</small></span><span class="music-option-check">✓</span>
+                    </button>
+                    <button type="button" class="music-picker-option" data-track="1" role="option" aria-selected="false">
+                        <span class="music-option-icon">❄</span><span><strong>Christmas present</strong><small>Yangi yil kayfiyati</small></span><span class="music-option-check">✓</span>
+                    </button>
+                </div>
+            </div>
             <label class="setting-field" for="musicVolume"><strong>Ovoz balandligi</strong><output
                     id="volumeValue">35%</output><input id="musicVolume" type="range" min="0" max="100"
                     value="35"></label>
@@ -2737,6 +2909,47 @@
                     musicTracks.forEach((audio) => { if (audio) { audio.pause(); audio.currentTime = 0; } });
                     await startMusic();
                 }
+            });
+            // Maxsus bayramona musiqa dropdowni
+            const musicPicker = $('musicPicker');
+            const musicPickerTrigger = $('musicPickerTrigger');
+            const musicPickerMenu = $('musicPickerMenu');
+            const musicPickerName = $('musicPickerName');
+            function closeMusicPicker() {
+                musicPicker?.classList.remove('is-open');
+                musicPickerMenu?.setAttribute('hidden', '');
+                musicPickerTrigger?.setAttribute('aria-expanded', 'false');
+            }
+            musicPickerTrigger?.addEventListener('click', () => {
+                const opening = musicPickerMenu?.hasAttribute('hidden');
+                if (opening) {
+                    musicPickerMenu.removeAttribute('hidden');
+                    musicPicker?.classList.add('is-open');
+                    musicPickerTrigger.setAttribute('aria-expanded', 'true');
+                } else closeMusicPicker();
+            });
+            musicPickerMenu?.querySelectorAll('[data-track]').forEach((option) => {
+                option.addEventListener('click', () => {
+                    const value = option.dataset.track;
+                    const trackSelect = $('musicTrack');
+                    if (trackSelect && trackSelect.value !== value) {
+                        trackSelect.value = value;
+                        trackSelect.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                    if (musicPickerName) musicPickerName.textContent = option.querySelector('strong').textContent;
+                    musicPickerMenu.querySelectorAll('[data-track]').forEach((item) => {
+                        const selected = item.dataset.track === value;
+                        item.classList.toggle('is-selected', selected);
+                        item.setAttribute('aria-selected', String(selected));
+                    });
+                    closeMusicPicker();
+                });
+            });
+            document.addEventListener('click', (event) => {
+                if (musicPicker && !musicPicker.contains(event.target)) closeMusicPicker();
+            });
+            document.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape') closeMusicPicker();
             });
             $('musicVolume')?.addEventListener('input', (event) => {
                 musicVolume = Number(event.target.value) / 100;
