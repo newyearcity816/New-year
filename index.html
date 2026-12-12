@@ -938,6 +938,84 @@
         }
 
         .music-picker-menu[hidden] { display: none; }
+        
+        /* Musiqa dropdowni ixcham: ochilganda sozlamalar oynasini keraksiz
+           kattalashtirmaydi va ichki scroll paydo qilmaydi. */
+        .settings-content {
+            overflow: visible;
+        }
+
+        .music-picker {
+            gap: 7px;
+        }
+
+        .music-picker-trigger {
+            min-height: 54px;
+            gap: 10px;
+            padding: 7px 12px;
+            border-radius: 13px;
+        }
+
+        .music-picker-disc {
+            width: 34px;
+            height: 34px;
+            flex-basis: 34px;
+            border-radius: 10px;
+            font-size: 19px;
+        }
+
+        .music-picker-current {
+            gap: 1px;
+        }
+
+        .music-picker-current small {
+            font-size: 8px;
+            letter-spacing: .8px;
+        }
+
+        .music-picker-current > span {
+            font-size: 12px;
+        }
+
+        .music-picker-chevron {
+            font-size: 21px;
+        }
+
+        .music-picker-menu {
+            top: calc(100% + 5px);
+            gap: 4px;
+            padding: 6px;
+            border-radius: 13px;
+        }
+
+        .music-picker-option {
+            min-height: 44px;
+            gap: 8px;
+            padding: 6px 8px;
+            border-radius: 9px;
+        }
+
+        .music-option-icon {
+            width: 29px;
+            height: 29px;
+            flex-basis: 29px;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+
+        .music-picker-option > span:nth-child(2) {
+            gap: 1px;
+        }
+
+        .music-picker-option strong {
+            font-size: 11px;
+        }
+
+        .music-picker-option small {
+            font-size: 9px;
+        }
+
+
 
         .music-picker-option {
             width: 100%;
