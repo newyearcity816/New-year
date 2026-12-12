@@ -2248,18 +2248,6 @@
 <body>
     <canvas id="snow"></canvas>
 
-    <!-- Telefon uchun kirish ekrani -->
-    <section class="welcome-screen" id="welcomeScreen" aria-label="Yangi yilga xush kelibsiz">
-        <div class="welcome-ornament" aria-hidden="true">✦ ❄ ✦</div>
-        <div class="welcome-copy">
-            <p class="welcome-brand">Merry Christmas</p>
-            <h1>Yangi Yil<br>Muborak!</h1>
-            <p>Baxt, sog‘lik va muvaffaqiyat tilaymiz!</p>
-            <button class="welcome-start" id="welcomeStart" type="button">🎄 Boshlash</button>
-        </div>
-        <img class="welcome-santa" src="santa.png" alt="Qorbobo">
-    </section>
-
     <div class="nav-mobile" id="mobileMenu">
         <div class="menu-heading"><span>Merry Christmas</span><button type="button" onclick="toggleMenu(false)"
                 aria-label="Menyuni yopish">×</button></div>
@@ -2319,7 +2307,7 @@
             <label class="setting-row"><span><strong>Qor yog‘ishi</strong><small>Qor effektini yoqish yoki
                         o‘chirish</small></span><input id="snowSetting" type="checkbox" checked></label>
             <label class="setting-row"><span><strong>Fon musiqasi</strong><small>Musiqani yoqish yoki
-                        to‘xtatish</small></span><input id="musicSetting" type="checkbox"></label>
+                        to‘xtatish</small></span><input id="musicSetting" type="checkbox" checked></label>
             <label class="setting-field" for="musicTrack"><strong>Musiqa tanlash</strong><select id="musicTrack">
                     <option value="0">1-musiqa</option>
                     <option value="1">2-musiqa</option>
@@ -2420,8 +2408,8 @@
     </section>
 
     <!-- O‘zingizning MP3 fayllaringizni shu papkaga joylang -->
-    <audio id="musicAudio1" src="Bobby Helms - Jingle Bell Rock.mp3" preload="none" loop></audio>
-    <audio id="musicAudio2" src="cloud-music-chrismas-song-lets-decorate.m4a" preload="none" loop></audio>
+    <audio id="musicAudio1" src="Bobby Helms - Jingle Bell Rock.mp3" preload="auto" loop></audio>
+    <audio id="musicAudio2" src="cloud-music-chrismas-song-lets-decorate.m4a" preload="auto" loop></audio>
 
     <script>
         (() => {
@@ -2430,28 +2418,6 @@
             const STORAGE_KEY = 'merry-christmas-greetings-v2';
             const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-
-            // Telefon kirish ekrani: Boshlash bosilgach asosiy sahifa ochiladi.
-            const welcomeScreen = $('welcomeScreen');
-            $('welcomeStart')?.addEventListener('click', async () => {
-                welcomeScreen?.classList.add('welcome-hidden');
-                document.body.classList.remove('welcome-active');
-
-                try {
-                    sessionStorage.setItem('merry-christmas-welcome-seen', '1');
-                } catch (_) { }
-
-                await startMusic();
-            });
-
-            if (window.matchMedia('(max-width: 768px)').matches) {
-                let seen = false;
-                try { seen = sessionStorage.getItem('merry-christmas-welcome-seen') === '1'; } catch (_) { }
-                if (seen) welcomeScreen?.classList.add('welcome-hidden');
-                else document.body.classList.add('welcome-active');
-            } else {
-                welcomeScreen?.classList.add('welcome-hidden');
-            }
 
             // Modal oynalar
             function openModal(id = 'modal') {
@@ -2622,20 +2588,37 @@
             });
             resizeSnow(); startSnow();
 
-            // Foydalanuvchining ikkita MP3 fayli uchun audio boshqaruvi.
+            // Fon musiqasi boshqaruvi
             const musicTracks = [$('musicAudio1'), $('musicAudio2')];
             let activeTrackIndex = 0;
             let musicVolume = 0.35;
+            let musicRequested = true;
+            let retryListenersAdded = false;
 
             function currentTrack() { return musicTracks[activeTrackIndex]; }
             function updateMusicButtons(isPlaying) {
                 $('musicToggle')?.setAttribute('aria-pressed', String(isPlaying));
                 if ($('musicToggle')) $('musicToggle').textContent = isPlaying ? '♫ O‘chirish' : '♫ Musiqa';
-                if ($('musicSetting')) $('musicSetting').checked = isPlaying;
+            }
+            function removeMusicRetryListeners() {
+                if (!retryListenersAdded) return;
+                ['pointerdown', 'keydown', 'touchstart'].forEach((eventName) => document.removeEventListener(eventName, retryMusicStart));
+                retryListenersAdded = false;
+            }
+            function retryMusicStart() {
+                if (!musicRequested) { removeMusicRetryListeners(); return; }
+                startMusic();
+            }
+            function addMusicRetryListeners() {
+                if (retryListenersAdded || !musicRequested) return;
+                retryListenersAdded = true;
+                ['pointerdown', 'keydown', 'touchstart'].forEach((eventName) => {
+                    document.addEventListener(eventName, retryMusicStart, { once: true, passive: true });
+                });
             }
             async function startMusic() {
                 const track = currentTrack();
-                if (!track) return false;
+                if (!track || !musicRequested) return false;
                 musicTracks.forEach((audio) => {
                     if (audio && audio !== track) { audio.pause(); audio.currentTime = 0; }
                 });
@@ -2643,37 +2626,55 @@
                 try {
                     await track.play();
                     updateMusicButtons(true);
+                    removeMusicRetryListeners();
                     return true;
                 } catch (error) {
                     updateMusicButtons(false);
-                    console.warn('Musiqa ijrosi boshlanmadi:', error);
+                    addMusicRetryListeners();
+                    console.warn('Musiqa avtomatik boshlanmadi. Birinchi foydalanuvchi harakatida qayta uriniladi.');
                     return false;
                 }
             }
             function stopMusic() {
+                musicRequested = false;
+                removeMusicRetryListeners();
                 musicTracks.forEach((audio) => {
                     if (audio) { audio.pause(); audio.currentTime = 0; }
                 });
                 updateMusicButtons(false);
+                if ($('musicSetting')) $('musicSetting').checked = false;
             }
             async function toggleMusic() {
                 const track = currentTrack();
                 if (track && !track.paused) stopMusic();
-                else await startMusic();
+                else {
+                    musicRequested = true;
+                    if ($('musicSetting')) $('musicSetting').checked = true;
+                    await startMusic();
+                }
             }
             $('musicToggle')?.addEventListener('click', toggleMusic);
-            $('musicSetting')?.addEventListener('change', (event) => event.target.checked ? startMusic() : stopMusic());
+            $('musicSetting')?.addEventListener('change', (event) => {
+                if (event.target.checked) { musicRequested = true; startMusic(); }
+                else stopMusic();
+            });
             $('musicTrack')?.addEventListener('change', async (event) => {
-                const wasPlaying = musicTracks.some((audio) => audio && !audio.paused);
-                stopMusic();
                 activeTrackIndex = Number(event.target.value) || 0;
-                if (wasPlaying) await startMusic();
+                if (musicRequested) {
+                    musicTracks.forEach((audio) => { if (audio) { audio.pause(); audio.currentTime = 0; } });
+                    await startMusic();
+                }
             });
             $('musicVolume')?.addEventListener('input', (event) => {
                 musicVolume = Number(event.target.value) / 100;
                 if ($('volumeValue')) $('volumeValue').textContent = `${event.target.value}%`;
                 musicTracks.forEach((audio) => { if (audio) audio.volume = musicVolume; });
             });
+            // Sahifa ochilganda musiqa avtomatik boshlashga urinadi.
+            // Brauzer bloklasa, birinchi foydalanuvchi harakatida qayta urinadi.
+            musicRequested = true;
+            if ($('musicSetting')) $('musicSetting').checked = true;
+            startMusic();
             $('snowSetting')?.addEventListener('change', (event) => setSnow(event.target.checked));
         })();
     </script>
