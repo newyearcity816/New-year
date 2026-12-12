@@ -2345,8 +2345,6 @@
             <label class="setting-field" for="musicVolume"><strong>Ovoz balandligi</strong><output
                     id="volumeValue">35%</output><input id="musicVolume" type="range" min="0" max="100"
                     value="35"></label>
-            <p class="settings-note">Musiqa fayllarini index.html bilan bir papkaga joylang. Fayl nomlari koddagi nomlar
-                bilan aynan bir xil bo‘lishi kerak.</p>
         </div>
     </div>
 
@@ -2569,7 +2567,7 @@
             // Qor animatsiyasi: DPR cheklangan, tab yashirilganda animatsiya to‘xtaydi
             const canvas = $('snow');
             const ctx = canvas?.getContext('2d', { alpha: true });
-            let flakes = [], snowEnabled = true, snowFrame = 0, lastSnowFrame = 0;
+            let flakes = [], snowEnabled = true, snowDraining = false, snowFrame = 0, lastSnowFrame = 0;
             function resizeSnow() {
                 if (!canvas || !ctx) return;
                 const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -2580,35 +2578,55 @@
                 ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
                 const count = Math.min(85, Math.max(24, Math.round(window.innerWidth / 16)));
                 flakes = Array.from({ length: count }, () => ({
-                    x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight,
+                    x: Math.random() * window.innerWidth, y: -Math.random() * window.innerHeight,
                     radius: Math.random() * 2 + 0.6, speed: Math.random() * 0.65 + 0.3,
                     drift: Math.random() * 0.3 - 0.15, alpha: Math.random() * 0.45 + 0.3
                 }));
             }
             function drawSnow(timestamp = 0) {
                 snowFrame = 0;
-                if (!ctx || !snowEnabled || document.hidden) return;
+                if (!ctx || (!snowEnabled && !snowDraining) || document.hidden) return;
                 if (timestamp - lastSnowFrame >= 30) {
                     lastSnowFrame = timestamp;
                     ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+                    let remaining = 0;
                     for (const flake of flakes) {
-                        ctx.beginPath(); ctx.fillStyle = `rgba(255,255,255,${flake.alpha})`;
-                        ctx.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2); ctx.fill();
-                        flake.y += flake.speed; flake.x += flake.drift;
-                        if (flake.y > window.innerHeight + 5) { flake.y = -5; flake.x = Math.random() * window.innerWidth; }
-                        if (flake.x < -5) flake.x = window.innerWidth + 5;
-                        if (flake.x > window.innerWidth + 5) flake.x = -5;
+                        if (flake.y <= window.innerHeight + 5) {
+                            ctx.beginPath(); ctx.fillStyle = `rgba(255,255,255,${flake.alpha})`;
+                            ctx.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2); ctx.fill();
+                            flake.y += flake.speed; flake.x += flake.drift;
+                            if (snowEnabled && flake.y > window.innerHeight + 5) {
+                                flake.y = -5; flake.x = Math.random() * window.innerWidth;
+                            }
+                            if (!snowEnabled && flake.y <= window.innerHeight + 5) remaining++;
+                            if (flake.x < -5) flake.x = window.innerWidth + 5;
+                            if (flake.x > window.innerWidth + 5) flake.x = -5;
+                        }
+                    }
+                    if (!snowEnabled && remaining === 0) {
+                        snowDraining = false;
+                        ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+                        return;
                     }
                 }
                 snowFrame = requestAnimationFrame(drawSnow);
             }
-            function startSnow() { if (snowEnabled && !document.hidden && !snowFrame) snowFrame = requestAnimationFrame(drawSnow); }
+            function startSnow() {
+                if ((snowEnabled || snowDraining) && !document.hidden && !snowFrame)
+                    snowFrame = requestAnimationFrame(drawSnow);
+            }
             function setSnow(enabled) {
                 snowEnabled = enabled;
-                if (!enabled && snowFrame) cancelAnimationFrame(snowFrame);
-                snowFrame = 0;
-                if (!enabled && ctx) ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-                if (enabled) startSnow();
+                snowDraining = !enabled;
+                if (enabled) {
+                    flakes.forEach((flake) => { flake.y = -Math.random() * window.innerHeight; });
+                    startSnow();
+                } else if (flakes.some((flake) => flake.y <= window.innerHeight + 5)) {
+                    startSnow();
+                } else {
+                    snowDraining = false;
+                    if (ctx) ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+                }
                 const checkbox = $('snowSetting'); if (checkbox) checkbox.checked = enabled;
             }
             window.addEventListener('resize', resizeSnow, { passive: true });
@@ -2624,11 +2642,28 @@
             let musicVolume = 0.35;
             let musicRequested = true;
             let retryListenersAdded = false;
+            let musicFadeId = 0;
 
             function currentTrack() { return musicTracks[activeTrackIndex]; }
             function updateMusicButtons(isPlaying) {
                 $('musicToggle')?.setAttribute('aria-pressed', String(isPlaying));
                 if ($('musicToggle')) $('musicToggle').textContent = isPlaying ? '♫ O‘chirish' : '♫ Musiqa';
+            }
+            function fadeAudio(audio, targetVolume, duration = 2500) {
+                if (!audio) return Promise.resolve();
+                const fadeId = ++musicFadeId;
+                const startVolume = audio.volume;
+                const startedAt = performance.now();
+                return new Promise((resolve) => {
+                    function step(now) {
+                        if (fadeId !== musicFadeId) { resolve(false); return; }
+                        const progress = Math.min(1, (now - startedAt) / duration);
+                        audio.volume = Math.max(0, Math.min(1, startVolume + (targetVolume - startVolume) * progress));
+                        if (progress < 1) requestAnimationFrame(step);
+                        else resolve(true);
+                    }
+                    requestAnimationFrame(step);
+                });
             }
             function removeMusicRetryListeners() {
                 if (!retryListenersAdded) return;
@@ -2650,13 +2685,17 @@
                 const track = currentTrack();
                 if (!track || !musicRequested) return false;
                 musicTracks.forEach((audio) => {
-                    if (audio && audio !== track) { audio.pause(); audio.currentTime = 0; }
+                    if (audio && audio !== track) { audio.pause(); audio.currentTime = 0; audio.volume = 0; }
                 });
-                track.volume = musicVolume;
                 try {
-                    await track.play();
+                    if (track.paused) {
+                        track.volume = 0;
+                        await track.play();
+                    }
+                    if (!musicRequested || track !== currentTrack()) return false;
                     updateMusicButtons(true);
                     removeMusicRetryListeners();
+                    await fadeAudio(track, musicVolume, 2500);
                     return true;
                 } catch (error) {
                     updateMusicButtons(false);
@@ -2665,18 +2704,22 @@
                     return false;
                 }
             }
-            function stopMusic() {
+            async function stopMusic() {
                 musicRequested = false;
                 removeMusicRetryListeners();
-                musicTracks.forEach((audio) => {
-                    if (audio) { audio.pause(); audio.currentTime = 0; }
-                });
                 updateMusicButtons(false);
                 if ($('musicSetting')) $('musicSetting').checked = false;
+                const playingTracks = musicTracks.filter((audio) => audio && !audio.paused);
+                await Promise.all(playingTracks.map((audio) => fadeAudio(audio, 0, 2500)));
+                if (!musicRequested) {
+                    musicTracks.forEach((audio) => {
+                        if (audio) { audio.pause(); audio.currentTime = 0; audio.volume = 0; }
+                    });
+                }
             }
             async function toggleMusic() {
                 const track = currentTrack();
-                if (track && !track.paused) stopMusic();
+                if (track && !track.paused && musicRequested) await stopMusic();
                 else {
                     musicRequested = true;
                     if ($('musicSetting')) $('musicSetting').checked = true;
@@ -2698,7 +2741,9 @@
             $('musicVolume')?.addEventListener('input', (event) => {
                 musicVolume = Number(event.target.value) / 100;
                 if ($('volumeValue')) $('volumeValue').textContent = `${event.target.value}%`;
-                musicTracks.forEach((audio) => { if (audio) audio.volume = musicVolume; });
+                const playingTrack = currentTrack();
+                if (playingTrack && !playingTrack.paused && musicRequested)
+                    fadeAudio(playingTrack, musicVolume, 450);
             });
             // Sahifa ochilganda musiqa avtomatik boshlashga urinadi.
             // Brauzer bloklasa, birinchi foydalanuvchi harakatida qayta urinadi.
